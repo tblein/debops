@@ -1,0 +1,69 @@
+---
+# Copyright (C) 2019-2020 Maciej Delmanowski <drybjed@gmail.com>
+# Copyright (C) 2019-2020 DebOps <https://debops.org/>
+# SPDX-License-Identifier: GPL-3.0-only
+
+- name: Manage Incus service
+  collections: [ 'debops.debops', 'debops.roles01',
+                 'debops.roles02', 'debops.roles03' ]
+  hosts: [ 'debops_service_incus' ]
+  become: True
+
+  environment: '{{ inventory__environment | d({})
+                   | combine(inventory__group_environment | d({}))
+                   | combine(inventory__host_environment  | d({})) }}'
+
+  roles:
+
+    - role: keyring
+      tags: [ 'role::keyring', 'skip::keyring', 'role::incus' ]
+      keyring__dependent_apt_keys:
+        - '{{ incus__keyring__dependent_apt_keys }}'
+
+    - role: resolvconf
+      tags: [ 'role::resolvconf', 'skip::resolvconf' ]
+      resolvconf__enabled: True
+
+    - role: root_account
+      tags: [ 'role::root_account', 'skip::root_account' ]
+
+    - role: apt_preferences
+      tags: [ 'role::apt_preferences', 'skip::apt_preferences' ]
+      apt_preferences__dependent_list:
+        - '{{ lxc__apt_preferences__dependent_list }}'
+
+    - role: cron
+      tags: [ 'role::cron', 'skip::cron' ]
+
+    - role: logrotate
+      tags: [ 'role::logrotate', 'skip::logrotate' ]
+      logrotate__dependent_config:
+        - '{{ incus__logrotate__dependent_config }}'
+
+    - role: ferm
+      tags: [ 'role::ferm', 'skip::ferm' ]
+      ferm__dependent_rules:
+        - '{{ lxc__ferm__dependent_rules }}'
+
+    - role: sysctl
+      tags: [ 'role::sysctl', 'skip::sysctl' ]
+      sysctl__dependent_parameters:
+        - '{{ incus__sysctl__dependent_parameters }}'
+
+    - role: incus
+      tags: [ 'role::incus', 'skip::incus' ]
+
+# If a host has 'debops.dnsmasq' or 'debops.unbound' roles configured, execute
+# its playbook in case that configuration applied by the 'incus' role needs to be
+# applied to 'dnsmasq' or 'unbound' services. This should ensure that the
+# '*.incus' subdomain for internal Incus containers is resolvable on the Incus host.
+#
+# If the host is not in the Ansible inventory groups required by the
+# 'dnsmasq.yml' or the 'unbound.yml' playbooks, this should not impact
+# anything.
+
+- name: Configure dnsmasq service
+  import_playbook: 'dnsmasq.yml'
+
+- name: Configure unbound service
+  import_playbook: 'unbound.yml'
