@@ -23,6 +23,205 @@ You can read information about required changes between releases in the
 
 .. _debops master: https://github.com/debops/debops/compare/v3.2.0...master
 
+Added
+~~~~~
+
+New DebOps roles
+''''''''''''''''
+
+- The :ref:`debops.docker_service` role can be used to create and manage
+  services using Docker containers, and can integrate with the
+  :ref:`debops.nginx` role to manage the :command:`nginx` reverse proxy.
+
+:ref:`debops.java` role
+'''''''''''''''''''''''
+
+- The role can now install `Eclipse Temurin`_ (Adoptium) via the new
+  :envvar:`java__flavor` variable, which can be set to ``openjdk`` (default)
+  or ``temurin``. The :ref:`debops.extrepo` role is used to enable the
+  official Adoptium APT repository when the Temurin flavor is selected.
+
+.. _Eclipse Temurin: https://adoptium.net/
+
+:ref:`debops.rabbitmq_server` role
+''''''''''''''''''''''''''''''''''
+
+- Support for setting per-vhost default queue type via the
+  ``default_queue_type`` key in ``rabbitmq_server__*_vhosts`` list variables.
+  When defined, the role runs ``rabbitmqctl update_vhost_metadata
+  --default-queue-type`` for the vhost. Useful on RabbitMQ 3.13+/4.x where
+  ``quorum`` queues can be made the default without resorting to policies.
+
+:ref:`debops.sshd` role
+'''''''''''''''''''''''
+
+- Add support for post-quantum key exchange algorithms in OpenSSH v9.0+. The
+  role will enable a specific set of key exchange algorithms where available.
+
+Changed
+~~~~~~~
+
+General
+'''''''
+
+- The ``community.mysql.mysql_*`` Ansible modules have been renamed to
+  ``ansible.mysql.mysql_*`` due to their move to the Ansible Community
+  collection. The roles which use them have been updated, existing
+  installations should update their Ansible Collections to get the updated
+  Community collection.
+
+:ref:`debops.elasticsearch` role
+''''''''''''''''''''''''''''''''
+
+- Since Elasticsearch v8.0.0, the service does not support a configurable Java
+  security policy. The role was updated to instead symlink private keys, X.509
+  certificates and CA certificates managed by the :ref:`debops.pki` role to the
+  :file:`/etc/elasticsearch/certs/` subdirectory to allow for TLS encryption.
+
+  .. note:: Existing Elasticsearch installations should work correctly after
+     the role has been applied (symlinks created, configuration file changed to
+     point to the new file paths, service restarted). But it's best to test
+     this change on a separate environment.
+
+:ref:`debops.pki` role
+''''''''''''''''''''''
+
+- The :command:`certbot` DNS-01 ACME challenge and X.509 certificate requests
+  can now be handled by other PKI providers than Let's Encrypt by providing the
+  relevant API URL endpoints. Check the role documentation for details.
+
+:ref:`debops.rabbitmq_server` role
+''''''''''''''''''''''''''''''''''
+
+- The ``service/rabbitmq_server.yml`` playbook now restarts cluster nodes
+  one at a time (``serial: 1``, ``any_errors_fatal: true``,
+  ``max_fail_percentage: 0``) and verifies cluster health in
+  ``post_tasks`` via ``rabbitmqctl await_startup`` +
+  ``rabbitmqctl cluster_status``. This prevents the
+  ``timeout_waiting_for_leader`` boot deadlock observed with RabbitMQ 4.x
+  / Khepri when multiple nodes restart simultaneously.
+
+- The ``Restart rabbitmq-server`` handler now performs a graceful
+  ``rabbitmqctl stop_app`` before ``systemctl restart`` (avoids
+  ``duplicate_node_name`` races against EPMD) and waits for
+  ``rabbitmqctl await_startup`` to succeed. ``throttle: 1`` is applied as
+  a second-line guarantee that the handler does not fire in parallel on
+  multiple hosts.
+
+- The ``Manage RabbitMQ plugins`` task no longer triggers a server
+  restart; the ``community.rabbitmq.rabbitmq_plugin`` module already
+  enables/disables plugins online.
+
+:ref:`debops.slapd` role
+''''''''''''''''''''''''
+
+- The role should now support OpenLDAP v2.6 available on Debian Trixie. Upgrade
+  path of existing OpenLDAP servers managed by DebOps is not tested yet, check
+  the changes in a test environment.
+
+:ref:`debops.sysctl` role
+'''''''''''''''''''''''''
+
+- Debian Trixie ships a new :file:`/usr/lib/sysctl.d/50-default.conf`
+  configuration file provided by the ``linux-sysctl-defaults`` APT package.
+  The role will mask this file on Debian Trixie with its own generated one, to
+  allow better control over kernel configuration parameters - some of the
+  parameters are enabled by default but cannot be set inside of the
+  unprivileged LXC containers.
+
+- The role now masks the :file:`/usr/lib/sysctl.d/10-coredump-debian.conf`
+  configuration file shipped by the ``systemd`` APT package on Debian Trixie
+  and newer, to handle the read-only ``kernel.core_pattern`` parameter in
+  unprivileged LXC containers.
+
+Fixed
+~~~~~
+
+General
+'''''''
+
+- The :file:`lxc_ssh.py` Ansible connection plugin included in DebOps should
+  now work correctly on Python v3.13.
+
+:ref:`debops.apt_install` role
+''''''''''''''''''''''''''''''
+
+- The role should now correctly process the list of APT packages to install on
+  Ansible v2.19+ instead of creating an empty list.
+
+:ref:`debops.elasticsearch` role
+''''''''''''''''''''''''''''''''
+
+- Elasticsearch v8.0+ now requires ``xpack.security.*.ssl.enabled`` settings to
+  be explicitly present in the configuration when any related SSL options are
+  configured.
+
+:ref:`debops.libvirt` role
+''''''''''''''''''''''''''
+
+- Fixed issues with IPv6 multicast support for neighbour discovery in guest VMs
+  by allowing guests to modify their own MAC addresses by default. This can be
+  controlled per-guest if needed.
+
+:ref:`debops.mariadb_server` role
+'''''''''''''''''''''''''''''''''
+
+- The role now uses the ``name:`` parameter instead of the removed ``user:``
+  parameter in the :command:`ansible.mysql.mysql_user` module, required since
+  the rename to the ``ansible.mysql`` collection.
+
+
+:ref:`debops.postgresql_server` role
+''''''''''''''''''''''''''''''''''''
+
+- The ``postgresql.conf`` template no longer emits the ``db_user_namespace``
+  parameter on PostgreSQL 14 and newer, where it was removed and causes the
+  server to refuse to start (e.g. Debian 13 / Trixie packages). The setting
+  is still rendered for older major versions so existing inventories can
+  override it via ``item.db_user_namespace``.
+
+:ref:`debops.pki` role
+''''''''''''''''''''''
+
+- Don't include the content of the Subject field in the list of domains in
+  a certificate request. This fixes potential issues with the
+  :command:`certbot` command setting wrong certificate name and signature.
+
+- In the :command:`pki-realm` script, ensure that certain :command:`certbot`
+  command options and their arguments are separated with a spaca. This fixes an
+  issue with ACME DNS-01 challenge not being processed correctly.
+
+:ref:`debops.nsswitch` role
+'''''''''''''''''''''''''''
+
+- A change in the :file:`/etc/nsswitch.conf` configuration file by the role
+  will no longer restart the :command:`systemd-logind` service automatically
+  (file changes are handled automatically since Debian Bookworm).
+
+:ref:`debops.sshd` role
+'''''''''''''''''''''''
+
+- Fixed the code used to detect the installed OpenSSH version that selected the
+  preferred key exchange, cipher and MAC algorithms. OpenSSH v10.x+ versions
+  should now be detected correctly.
+
+- The role now detects the KEX algorithms actually supported by the installed
+  OpenSSH binary via :command:`ssh -Q kex` and filters the configured list
+  accordingly. This fixes configuration failures on systems where OpenSSH is
+  compiled without support for post-quantum algorithms (e.g. ``sntrup761x25519-sha512``
+  on Ubuntu 24.04 Noble).
+
+Removed
+~~~~~~~
+
+:ref:`debops.elasticsearch` role
+''''''''''''''''''''''''''''''''
+
+- The management of the Java Access Policy configuration file has been removed
+  from the role. Elasticsearch installation will use private keys and X.509
+  certificates symlinked in the :file:`/etc/elasticsearch/certs/` directory
+  instead.
+
 
 `debops v3.3.0`_ - 2026-03-13
 -----------------------------

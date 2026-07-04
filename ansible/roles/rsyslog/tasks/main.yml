@@ -56,7 +56,7 @@
     groups: '{{ rsyslog__append_groups | join(",") | default(omit) }}'
     append: True
     home: '{{ rsyslog__home }}'
-    shell: '/bin/false'
+    shell: '{{ rsyslog__shell }}'
     state: 'present'
     createhome: False
     system: True
@@ -88,7 +88,7 @@
   register: rsyslog__register_file_permissions
   when: rsyslog__enabled | bool and rsyslog__deploy_state != 'absent' and
         rsyslog__unprivileged | bool
-  changed_when: rsyslog__register_file_permissions.stdout | d()
+  changed_when: rsyslog__register_file_permissions.stdout is truthy
   notify: [ 'Check and restart rsyslogd' ]
 
 - name: Create systemd-tmpfiles override
