@@ -33,6 +33,13 @@ New DebOps roles
   services using Docker containers, and can integrate with the
   :ref:`debops.nginx` role to manage the :command:`nginx` reverse proxy.
 
+General
+'''''''
+
+- Added :ref:`debops_policy__ai_contributions` policy document defining
+  project requirements for contributions that use LLM and AI-assisted
+  coding tools.
+
 :ref:`debops.java` role
 '''''''''''''''''''''''
 
@@ -52,6 +59,29 @@ New DebOps roles
   --default-queue-type`` for the vhost. Useful on RabbitMQ 3.13+/4.x where
   ``quorum`` queues can be made the default without resorting to policies.
 
+- The role can now form a RabbitMQ cluster automatically. Non-seed nodes
+  run ``rabbitmqctl reset`` and ``rabbitmqctl join_cluster`` against the
+  seed node (first host of ``rabbitmq_server__cluster_hosts``, which
+  defaults to the ``debops_service_rabbitmq_server`` inventory group
+  sorted alphabetically) once RabbitMQ has been configured and restarted.
+  The join is guarded by a sanity check that the current node's
+  ``disk_nodes`` contains only itself, so an existing cluster member is
+  never reset. Controlled by ``rabbitmq_server__cluster_autojoin``
+  (default ``False``, opt-in) so that upgrading the role on existing
+  deployments never alters cluster membership on its own; in particular,
+  several independent single-node RabbitMQ instances that happen to share
+  the ``debops_service_rabbitmq_server`` group stay independent until
+  auto-join is explicitly enabled on the groups that should form a
+  cluster. See the role documentation for a multi-cluster inventory
+  layout example.
+
+- The ``rabbitmq_server__*_feature_flags`` list variables now accept an
+  ``opt_in: True`` key per entry. When set, the role enables the feature
+  flag via ``rabbitmqctl -q enable_feature_flag --opt-in`` instead of the
+  standard ``community.rabbitmq.rabbitmq_feature_flag`` module. This lets
+  operators switch on flags that require explicit opt-in, such as
+  ``khepri_db`` on RabbitMQ 4.0/4.1.
+
 :ref:`debops.sshd` role
 '''''''''''''''''''''''
 
@@ -69,6 +99,14 @@ General
   collection. The roles which use them have been updated, existing
   installations should update their Ansible Collections to get the updated
   Community collection.
+
+- The ``debops.debops.file_src``, ``debops.debops.template_src`` and
+  ``debops.debops.task_src`` lookup plugins now fall back to reading override
+  paths from the global DebOps configuration directories
+  (:file:`~/.config/debops/conf.d/` and system-wide paths) when the
+  ``debops`` Python module is not available. This allows these plugins to work
+  when the collection is installed via Ansible Galaxy without the ``debops``
+  Python package.
 
 :ref:`debops.elasticsearch` role
 ''''''''''''''''''''''''''''''''
@@ -118,6 +156,13 @@ General
 - The role should now support OpenLDAP v2.6 available on Debian Trixie. Upgrade
   path of existing OpenLDAP servers managed by DebOps is not tested yet, check
   the changes in a test environment.
+
+:ref:`debops.sudo` role
+'''''''''''''''''''''''
+
+- Ubuntu 26.04 LTS switched the default :command:`sudo` APT package to
+  ``sudo-rs``. The role will use this package by default on this and future
+  Ubuntu releases.
 
 :ref:`debops.sysctl` role
 '''''''''''''''''''''''''
@@ -191,12 +236,28 @@ General
   command options and their arguments are separated with a spaca. This fixes an
   issue with ACME DNS-01 challenge not being processed correctly.
 
+- The :command:`pki-realm` script was fixed to correctly handle multiple
+  intermediate CA certificates acquired from ACME-compliant Certificate
+  Authorities using the :command:`acme-tiny` script. Instead of downloading the
+  intermediate X.509 certificates directly from the issuer URI, the script
+  extracts them from the full certificate chain received from the ACME issuer.
+
 :ref:`debops.nsswitch` role
 '''''''''''''''''''''''''''
 
 - A change in the :file:`/etc/nsswitch.conf` configuration file by the role
   will no longer restart the :command:`systemd-logind` service automatically
   (file changes are handled automatically since Debian Bookworm).
+
+:ref:`debops.rabbitmq_server` role
+''''''''''''''''''''''''''''''''''
+
+- The ``Manage RabbitMQ feature flags`` task no longer fails when the
+  inventory references feature flags that have become ``required`` in the
+  running RabbitMQ version. Required flags are auto-enabled and no longer
+  appear in ``rabbitmqctl list_feature_flags`` output; they are now detected
+  and skipped. Fixes a hard failure observed with RabbitMQ 4.x on Debian
+  Trixie where ``detailed_queues_endpoint`` was required.
 
 :ref:`debops.sshd` role
 '''''''''''''''''''''''
