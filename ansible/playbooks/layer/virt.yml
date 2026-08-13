@@ -9,6 +9,9 @@
 - name: Configure LXD service
   import_playbook: '../service/lxd.yml'
 
+- name: Configure Incus service
+  import_playbook: '../service/incus.yml'
+
 - name: Configure libvirt daemon service
   import_playbook: '../service/libvirtd.yml'
 
