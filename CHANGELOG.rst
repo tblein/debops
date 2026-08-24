@@ -40,6 +40,12 @@ General
   project requirements for contributions that use LLM and AI-assisted
   coding tools.
 
+- New set of :ref:`scoped playbooks <scoped_playbooks>` allows execution of
+  specific roles on any host in the ``[debops_all_services]`` Ansible inventory
+  group. This is also a way to implement multiple role entry points and permit
+  role-specific custom playbooks that are not part of the main :file:`site.yml`
+  playbook.
+
 :ref:`debops.java` role
 '''''''''''''''''''''''
 
@@ -188,11 +194,25 @@ General
 - The :file:`lxc_ssh.py` Ansible connection plugin included in DebOps should
   now work correctly on Python v3.13.
 
+:ref:`debops.apt` role
+''''''''''''''''''''''
+
+- Fixed an issue in certain environments where after installing Debian the
+  :command:`gnupg` APT package is not installed which causes broken initial
+  configuration of the APT repositories and their GPG keys. The ``gnupg``
+  package will be installed early to ensure its availability.
+
 :ref:`debops.apt_install` role
 ''''''''''''''''''''''''''''''
 
 - The role should now correctly process the list of APT packages to install on
   Ansible v2.19+ instead of creating an empty list.
+
+:ref:`debops.apt_preferences` role
+''''''''''''''''''''''''''''''''''
+
+- The pins should now be correctly created by the role due to improved
+  conditional checks.
 
 :ref:`debops.elasticsearch` role
 ''''''''''''''''''''''''''''''''
