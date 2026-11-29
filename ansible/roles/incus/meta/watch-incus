@@ -1,0 +1,11 @@
+# Copyright (C) 2026 Thomas Blein <tblein@tblein.eu>
+# Copyright (C) 2019 Maciej Delmanowski <drybjed@gmail.com>
+# Copyright (C) 2019 DebOps <https://debops.org/>
+# SPDX-License-Identifier: GPL-3.0-only
+
+# Role: incus
+# Package: incus
+# Version: 6.0
+
+version=3
+https://github.com/lxc/incus/tags .*/v?(\d\S*)\.tar\.gz

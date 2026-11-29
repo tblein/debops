@@ -398,6 +398,7 @@ Virtualization
 - :ref:`debops.docker_registry`
 - :ref:`debops.docker_server`
 - :ref:`debops.docker_service`
+- :ref:`debops.incus`
 - :ref:`debops.libvirt`
 - :ref:`debops.libvirtd`
 - :ref:`debops.libvirtd_qemu`
