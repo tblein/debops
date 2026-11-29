@@ -4,8 +4,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 - name: Manage Docker container services
-  collections: [ 'debops.debops', 'debops.roles01',
-                 'debops.roles02', 'debops.roles03' ]
+  collections: [ 'debops.debops' ]
   hosts: [ 'debops_service_docker_service' ]
   become: True
 
@@ -34,7 +33,16 @@
       tags: [ 'role::docker_service', 'skip::docker_service',
               'role::postgresql', 'skip::postgresql' ]
 
+    - name: Build docker_service ferm configuration
+      ansible.builtin.import_role:
+        name: 'docker_service'
+        tasks_from: 'build_ferm_vars'
+      tags: [ 'role::docker_service', 'skip::docker_service',
+              'role::ferm', 'skip::ferm' ]
+
   roles:
+
+    - role: 'global_handlers'
 
     - role: keyring
       tags: [ 'role::keyring', 'skip::keyring' ]
@@ -49,10 +57,15 @@
       when: docker_service__nginx__dependent_servers | d([]) | length > 0
 
     - role: ferm
-      tags: [ 'role::ferm', 'skip::ferm' ]
+      tags: [ 'role::ferm', 'skip::ferm',
+              'role::docker_service' ]
       ferm__dependent_rules:
-        - '{{ nginx__ferm__dependent_rules }}'
-      when: docker_service__nginx__dependent_servers | d([]) | length > 0
+        - '{{ nginx__ferm__dependent_rules
+              if (docker_service__nginx__dependent_servers | d([]) | length > 0)
+              else [] }}'
+        - '{{ docker_service__ferm__dependent_rules | d([]) }}'
+      when: (docker_service__nginx__dependent_servers | d([]) | length > 0)
+            or (docker_service__ferm__dependent_rules | d([]) | length > 0)
 
     - role: python
       tags: [ 'role::python', 'skip::python' ]

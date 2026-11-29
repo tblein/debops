@@ -18,6 +18,10 @@ this process might fail if the project directory contains uncommitted changes.
 Easiest way to mitigate this is to unlock the project directory using the
 ``debops project unlock`` command before making any changes.
 
+This command executes :ref:`hook scripts <debops_hooks>` before and after
+playbook execution: ``pre-run``/``post-run`` for normal runs, or
+``pre-check``/``post-check`` when ``--check`` is active.
+
 Options
 ~~~~~~~
 
@@ -45,6 +49,24 @@ The options below need to be specified before any playbooks to take effect.
   Do not execute :command:`ansible-playbook` command; instead print out all the
   environment variables and the command itself to stdout.
 
+``--accept``
+  Accept an unseen SSH host key on the first contact and store it. In
+  the ``project`` known_hosts mode of the view the key lands in the
+  store of the view, otherwise in the operator's own
+  :file:`~/.ssh/known_hosts` file. A key which changes later is
+  refused. The command announces the acceptance before the run and
+  reports the entries the store gained afterwards.
+
+``--debug``
+  Run with debugging output: increase the Ansible verbosity, enable the
+  ``ANSIBLE_DEBUG`` mode and keep the remote module files on the hosts
+  for inspection.
+
+``--help-ansible``
+  Display the list of the :command:`ansible-playbook` options which the
+  :command:`debops run` and :command:`debops check` commands recognize
+  directly and exit.
+
 ``-v, --verbose``
   Increase output verbosity. More letters means higher verbosity.
 
@@ -70,13 +92,22 @@ The options below need to be specified before any playbooks to take effect.
   playbooks easier.
 
 ``[ansible_args]``
-  You can specify all arguments supported by the :command:`ansible-playbook`
-  command to augment the execution, for example ``--diff``, ``--check``,
-  ``--limit``, and so on. See :command:`ansible-playbook --help` for more
-  details.
+  A common subset of the :command:`ansible-playbook` options is recognized by
+  DebOps directly and can be specified before the playbook name(s). Run
+  :command:`debops run --help-ansible` for the list. Any other arguments
+  supported by the :command:`ansible-playbook` command must be specified
+  after the playbook name(s) and are passed through unchanged. See
+  :command:`ansible-playbook --help` for its full option set.
 
 Examples
 ~~~~~~~~
+
+Run the :file:`site.yml` DebOps playbook with the diff output enabled against
+specific hosts in the Ansible inventory:
+
+.. code-block:: shell
+
+   debops run --diff site -l webserver,dbserver,appserver
 
 Execute the :file:`site.yml` DebOps playbook against all hosts in the Ansible
 inventory:

@@ -6,6 +6,9 @@
 - name: Configure SKS Keyserver service
   import_playbook: '../service/sks.yml'
 
+- name: Configure D-I Netboot Assistant service
+  import_playbook: '../service/netboot_assistant.yml'
+
 - name: Configure iPXE service
   import_playbook: '../service/ipxe.yml'
 
@@ -74,3 +77,6 @@
 
 - name: Manage Docker container services
   import_playbook: '../service/docker_service.yml'
+
+- name: Manage Docker Compose services
+  import_playbook: '../service/docker_compose_service.yml'

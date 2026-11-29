@@ -21,7 +21,372 @@ You can read information about required changes between releases in the
 `debops master`_ - unreleased
 -----------------------------
 
-.. _debops master: https://github.com/debops/debops/compare/v3.2.0...master
+.. _debops master: https://github.com/debops/debops/compare/v3.4.0...master
+
+Added
+~~~~~
+
+New DebOps roles
+''''''''''''''''
+
+- The :ref:`debops.cloudflared` role can be used to install the Cloudflare
+  Tunnel client from the upstream APT repository and manage one or more
+  tunnels through a systemd template unit. Tunnels can be managed remotely
+  from the Cloudflare dashboard with a token, or locally with ingress rules
+  defined in the Ansible inventory, using credentials stored by the
+  :ref:`debops.secret` role.
+
+- The :ref:`debops.garage` role installs the `Garage`__ S3-compatible
+  object store. A single-node inventory produces a working S3 endpoint in
+  one play via the daemon's ``--single-node`` bootstrap, with TLS
+  terminated on :ref:`debops.nginx`. Binary upgrades are gated, so that
+  a change of the pinned version cannot silently become a major upgrade.
+
+  .. __: https://garagehq.deuxfleurs.fr/
+
+- The :ref:`debops.vmagent` role can be used to install the VictoriaMetrics
+  :command:`vmagent` metrics agent from the upstream release archive, verified
+  with a SHA256 checksum, and manage one or more instances through a systemd
+  template unit. Scrape jobs can be defined on different inventory levels and
+  by other roles, and the bearer tokens used for remote write are stored by
+  the :ref:`debops.secret` role.
+
+- The :ref:`debops.prometheus_exporter` role installs Prometheus exporters
+  from the Debian packages (the ``prometheus-*-exporter`` family) and
+  configures each of them with a systemd drop-in which replaces the command
+  line, so that the role does not depend on the differences between the
+  packages and the Debian releases. The exporters listen on loopback, to be
+  scraped by :ref:`debops.vmagent`, and can be opened in the firewall for
+  a list of addresses.
+
+General
+'''''''
+
+- Journal records emitted by the :command:`debops` command now carry
+  a ``[project:view]`` prefix which names the project directory and
+  the infrastructure view of the operation, so entries from
+  different projects can be told apart in the system journal.
+
+- Configuration files are now validated when they are loaded.
+  Options not defined by DebOps are reported as warnings and kept.
+  Options with a value of a wrong type are reported and ignored, so
+  a mistake cannot silently change the effective configuration.
+
+- The new 'custom' section of the configuration tree is reserved for
+  options defined outside of DebOps: scripts and integrations can
+  store their parameters there, read them with :command:`debops
+  config get` and override them from the environment. DebOps does
+  not use it and will not define options in it.
+
+- The new :command:`debops config set` command sets or removes
+  configuration options in the configuration files, in a project
+  directory or in the user configuration with ``--user``. The
+  values are converted to the type of the option. The managed file
+  lives in the ``override/`` subdirectory of the configuration
+  directory, which ranks above the directory's own files: the set
+  options win over the hand-written ones. The
+  ``config.override_filename`` option places the file, and the
+  legacy top-level files migrate into it. A file of the
+  subdirectory which sorts after the managed one and defines the
+  option still wins -- the command warns and names it.
+
+- The new :command:`debops config check` command checks the
+  configuration for errors and exits with a non-zero status when an
+  option was dropped or a file could not be parsed, which makes it
+  usable in CI pipelines. The ``--strict`` option also fails the
+  check on unknown options.
+
+- The new :command:`debops tofu` section manages OpenTofu
+  infrastructure in the project views. See :ref:`the OpenTofu
+  integration <debops_tofu>` in the manual for the model, the
+  operations and the recipes.
+
+- The :command:`debops project init` command gains the ``--tofu``
+  option which creates the OpenTofu view of the default view at the
+  initialization, keyed by the ``--encrypt`` decision (which gains
+  the ``plain`` choice), and the ``--pre-commit`` option which
+  installs the project's pre-commit hook.
+
+- The ``debops.core.config.Configuration`` class can now build a
+  standalone configuration from caller-provided sources: defaults,
+  configuration files and directories, a JSON Schema, an
+  environment override prefix and environment files. The new
+  ``config_set()`` method sets an option in the tree with the type
+  conversion the command line uses. Without arguments, the class
+  builds the DebOps configuration as before.
+
+- The :command:`debops config get` command gained new ways to read
+  the configuration: options can be printed from the root of the
+  configuration tree, with the layer and the source which last set
+  each of them. Run :command:`debops config --help` for the new
+  options.
+
+- Configuration options can now be overridden from the environment
+  with ``DEBOPS_CONFIG__SECTION__KEY`` variables, for example
+  ``DEBOPS_CONFIG__SYSLOG__LEVEL=DEBUG``. The values are converted
+  to the type of the option, the overrides rank above all
+  configuration files, and :command:`debops config list` shows
+  which overrides are in effect.
+
+- The :command:`debops` command now loads a '.env' file from the
+  root of the infrastructure view, 'ansible/views/<view>/.env', on
+  top of the project directory environment. The file is ignored by
+  git and holds variables specific to one view.
+
+- The SSH host keys of the inventory hosts can be stored per
+  infrastructure view in a known_hosts file inside the project
+  directory, selected by the ``views.<view>.ssh.known_hosts``
+  configuration option and used by the DebOps commands and the
+  Ansible runs of the view alike. The store files are tracked in
+  the git repository of the project.
+
+- The :command:`debops run`, :command:`debops check` and
+  :command:`debops exec` commands accept unseen SSH host keys on
+  the first contact with a host when run with the ``--accept``
+  option. The acceptance is announced before the run and the keys
+  the store gained are reported afterwards.
+
+- The new :command:`debops ssh`, :command:`debops scp` and
+  :command:`debops sftp` commands connect to and transfer files
+  from hosts defined in the Ansible inventory of the project, with
+  the SSH connection options composed from the inventory
+  variables.
+
+- The new :command:`debops ssh rescan` command refreshes the
+  known_hosts entries of the inventory hosts. It scans the current
+  host keys, verifies them against the SSHFP records of the DNS
+  when the zone publishes them, and rewrites only the entries of
+  the hosts whose keys changed. The defaults of the verification
+  and the prompting are configurable.
+
+- The new ``config.default_output`` option names the output format
+  which :command:`debops config get` renders with when the
+  ``--format`` option is not given; it accepts ``unix``, ``yaml``,
+  ``json`` and ``toml``, and ``yaml`` is the default.
+
+:ref:`debops.unattended_upgrades` role
+''''''''''''''''''''''''''''''''''''''
+
+- The new :file:`scope/unattended_upgrades/run` scoped playbook can be used to
+  perform unattended upgrades on hosts in the Ansible inventory, using the
+  ``unattended-upgrades`` APT configuration.
+
+:ref:`debops.zabbix_agent` role
+'''''''''''''''''''''''''''''''
+
+- The connection encryption mode can now be selected: a pre-shared key
+  (the previous behaviour), an X.509 certificate from a PKI realm managed
+  by the :ref:`debops.pki` role, or unencrypted connections. In the
+  certificate mode the role installs a PKI hook which restarts the agent
+  when its certificate is renewed.
+
+- The role can register the host in Zabbix through the JSON-RPC API, with
+  host groups, templates, macros, tags and encryption settings defined in
+  the Ansible inventory. Objects added to the host in Zabbix by other means
+  are preserved. List entries in the ``absent`` state remove the host from
+  a host group, unlink a template, or remove a macro or a tag. On hosts
+  without IPv4 the host interface uses the default IPv6 address.
+
+Changed
+~~~~~~~
+
+General
+'''''''
+
+- View names of DebOps projects no longer accept dashes or other
+  characters outside of the letters, the digits and the underscores.
+  The names are validated when the views are created, by
+  :command:`debops project init --default-view` and
+  :command:`debops project mkview`; the views which already exist
+  keep working.
+
+- Drop support for the end-of-life Python releases 3.8, 3.9 and 3.10;
+  Python 3.11 or newer is required to run the :command:`debops`
+  command and its development environment.
+
+- The :command:`debops` command line no longer prints informational
+  messages on the terminal by default: the terminal stays quiet
+  unless something needs attention or the verbosity is increased.
+  Important events — hook executions, interrupted commands, version
+  update notices and command failures — are recorded in the system
+  journal, which can be made more verbose than the terminal through
+  the ``[syslog] level`` configuration option.
+
+- Files that DebOps generates in a project directory can no longer
+  be written outside of it: a write whose target resolves outside
+  of the project directory is refused with an error, so a mistyped
+  path cannot scatter generated files across the file system.
+
+- A failing pre-refresh hook aborts the :command:`debops project
+  refresh` command with an error exit code instead of exiting
+  successfully, matching the behavior of the other hook types.
+
+- The DebOps Python modules moved into subpackages: the library into
+  ``debops.core``, the command line into ``debops.cli``. The library
+  leaves the process environment and the working directory alone and
+  returns data instead of printing it. Scripts importing the internal
+  ``debops.*`` modules directly need to import from ``debops.core.*``
+  or ``debops.cli.*`` now.
+
+- Status messages of the :command:`debops` command are written to the
+  standard error stream and the system journal, and remain visible on
+  the terminal; the standard output stays reserved for
+  machine-readable output.
+
+- Relative playbook names on the command line resolve against the
+  project directory instead of the working directory the command was
+  invoked from.
+
+- An undefined configuration option requested with :command:`debops
+  config get` is reported on the standard error stream; the exit code
+  and the JSON output are unchanged.
+
+- The Ansible Collection's lookup plugins read the DebOps
+  configuration from ``debops.core`` and fall back to the previous
+  module layout when an older ``debops`` Python package provides
+  them.
+
+:ref:`debops.sshd` role
+'''''''''''''''''''''''
+
+- The role will disable password-based ``root`` logins over SSH if the ``root``
+  account doesn't have configured SSH public keys.
+
+- Password authentication over SSH will be explicitly disabled in the default
+  configuration without any conditional activation.
+
+- SSH agent forwarding and X11 forwarding will be disabled by default. The
+  configuration can be enabled selectively through Ansible inventory when
+  needed.
+
+:ref:`debops.global_handlers` role
+''''''''''''''''''''''''''''''''''
+
+- Handlers specific to a single role have been moved from the
+  :ref:`debops.global_handlers` role back to their own roles, where they can
+  use the role's default variables. The roles that notified handlers of other
+  roles now either run the role that owns them in their playbooks, or define
+  their own copies of the affected handlers. The handlers that remain in the
+  :ref:`debops.global_handlers` role are the Ansible local fact refreshes, the
+  :program:`systemd` service manager reloads, and the ``xinetd`` handlers
+  which don't have a corresponding DebOps role.
+
+- DebOps roles no longer import the :ref:`debops.global_handlers` role
+  themselves. Instead, DebOps playbooks include the role as the first role of
+  each play (or import it as the first task in task-driven plays), so that the
+  shared handlers are defined before the handlers of any other role in the
+  play. This removes tens of thousands of static Ansible imports from playbook
+  parsing and significantly reduces playbook startup time and memory usage.
+
+- Custom Ansible playbooks that use DebOps roles directly need to include the
+  :ref:`debops.global_handlers` role in the play that runs the roles, see the
+  :ref:`debops.global_handlers` role documentation. Plays that notify the
+  shared handlers without the role will fail at runtime with a missing handler
+  error.
+
+- The :command:`debops config get` output changes: the ``unix``
+  format prints one option per line in the dotted ``path=value``
+  notation, the same notation the environment overrides use, with the
+  list values comma-separated, and the ``--show-origin`` table renders
+  its values the same way. The default format moves to the
+  ``config.default_output`` option: the tree and section dumps render
+  as before, the scalar and boolean queries drop the document-end
+  marker which PyYAML appends, and the list queries render in the YAML
+  list form.
+
+Fixed
+~~~~~
+
+General
+'''''''
+
+- The version update notice printed by the :command:`debops` command is now
+  visible on the standard error stream when the check runs at the default
+  log level.
+
+- :command:`debops project init` checks the GPG recipients of an
+  encrypted project before creating the directory and refuses keys
+  which cannot encrypt; a git-crypt failure during initialization
+  aborts the command instead of finishing silently.
+
+- A configuration file whose content does not match its extension,
+  for example a TOML document saved as '.json', crashed the
+  :command:`debops` command with a traceback. The file is now
+  reported as unparsable and skipped.
+
+- A configuration path which descends into an option which is not a
+  section, for example 'project.view.ansible', crashed the
+  :command:`debops config get` command with a traceback. Such paths
+  are now reported as undefined options.
+
+- Every configuration file was loaded and validated twice per
+  :command:`debops` invocation, reporting each problem twice.
+
+- :command:`debops project init` with a custom infrastructure view
+  selected by the ``-V`` option now installs the Ansible Collections
+  into the project directory. The Collections were previously
+  installed in ``~/.ansible/collections``, because the installation
+  command could not see the Ansible configuration of a view which did
+  not exist yet, and projects with a Python virtual environment do
+  not search the account-wide Collection path, which broke playbook
+  lookup on a fresh install.
+
+- :command:`debops project mkview` with the ``--encrypt`` and
+  ``--keys`` options now applies them. The EncFS volume of the new
+  view is created, and the '.gitattributes' file of a git-crypt view
+  declares the filter as active. The options were previously accepted
+  and silently dropped, and the secrets of the new view were stored
+  in the repository as plaintext. On a repository without git-crypt
+  setup the command now refuses with an error, because creating a
+  view cannot retrofit repository-wide encryption.
+
+- The automatic commit of the :command:`debops` runner commands and
+  of :command:`debops project unlock` refuses to run while the
+  git-crypt repository is locked and the working tree has changes on
+  the encrypted paths. Such a commit stores the secret files as
+  plaintext in the repository history, and the next unlock renders
+  them as empty files. The command now stops with an error before
+  anything runs; changes outside the encrypted paths still commit
+  automatically.
+
+- :command:`debops project init --encrypt encfs` creates the EncFS
+  volume of a legacy project directory again. The volume creation was
+  lost in the refactoring of the secret store, and legacy projects
+  reported a successful creation while their secrets stayed
+  unencrypted.
+
+- The ``debops.debops.to_toml`` filter plugin failed with a ``RecursionError``
+  with :command:`ansible-core` v2.18 and older when the configuration
+  contained values from host facts or lookups, for example in the
+  :ref:`debops.telegraf` role. Such "unsafe" strings are now converted to
+  plain strings before serialization.
+
+:ref:`debops.nginx` role
+''''''''''''''''''''''''
+
+- The role no longer fails with ansible-core 2.19 and later when the
+  ``nginx_default_name`` and ``nginx_default_ssl_name`` variables keep their
+  default empty values. The default server selection checked the strings
+  directly in conditions, which have to evaluate to a boolean now.
+
+- The proxy server template no longer passes custom ``proxy_headers`` text
+  through the ``bool`` filter, which ansible-core 2.19 and later report as
+  an invalid boolean value.
+
+Removed
+~~~~~~~
+
+General
+'''''''
+
+- The unused ``debops.config.Configuration.section()`` method was removed
+  from the Python API. It had no callers in the project.
+
+
+`debops v3.4.0`_ - 2026-11-05
+-----------------------------
+
+.. _debops v3.4.0: https://github.com/debops/debops/compare/v3.3.0...v3.4.0
 
 Added
 ~~~~~
@@ -33,8 +398,41 @@ New DebOps roles
   services using Docker containers, and can integrate with the
   :ref:`debops.nginx` role to manage the :command:`nginx` reverse proxy.
 
+- The :ref:`debops.docker_compose_service` role can be used to create and
+  manage services using Docker containers through Docker Compose, and can
+  integrate with the :ref:`debops.nginx` and :ref:`debops.ferm` roles to manage
+  the :command:`nginx` reverse proxy.
+
+- The :ref:`debops.netboot_assistant` role allows management of netinst images
+  for PXE network booting of Debian and Ubuntu installers, enabling easy
+  installation of new hosts and virtual machines over the network.
+
 General
 '''''''
+
+- The :command:`debops run`, :command:`debops check` and :command:`debops exec`
+  subcommands recognize a common subset of the :command:`ansible-playbook` and
+  :command:`ansible` options directly, which can be specified before the
+  playbook name(s). Run :command:`debops run --help-ansible` (and the same
+  option on the other subcommands) to see the recognized options.
+
+- The :command:`debops run` and :command:`debops check` subcommands accept
+  a ``--debug`` option which enables verbose Ansible output, sets the
+  ``ANSIBLE_DEBUG`` mode and keeps the Ansible module files on the remote
+  hosts for inspection.
+
+- The :command:`debops` command supports an opt-in check for new project
+  versions at CLI startup. When enabled in the global DebOps configuration
+  using the ``[version_check]`` configuration section, the check detects the
+  installation type and periodically verifies the corresponding upstream
+  source for updates, printing a notice on the standard error stream with an
+  install-specific hint. Network failures are ignored and the result is
+  cached for the configured interval.
+
+- The :file:`CREDITS` file with the list of project contributors is now
+  generated from the git commit history using the :command:`make credits`
+  command and is included in the Python packages and the DebOps Ansible
+  Collection released by the project.
 
 - Added :ref:`debops_policy__ai_contributions` policy document defining
   project requirements for contributions that use LLM and AI-assisted
@@ -45,6 +443,44 @@ General
   group. This is also a way to implement multiple role entry points and permit
   role-specific custom playbooks that are not part of the main :file:`site.yml`
   playbook.
+
+- Added :ref:`hook scripts <debops_hooks>` support for extending DebOps CLI
+  behavior at various execution points.
+
+- Manual pages for each Ansible role now include the role default
+  variables rendered from the :file:`defaults/main.yml` file.
+
+- The :command:`debops project` subcommands accept an :ref:`inventory
+  specification <inventory_specification>` given with the ``--template``
+  option, which can create or remove Ansible inventory contents defined as
+  a YAML document.
+
+- The :command:`debops` Python package now has a pytest-based test suite,
+  split into unit tests (:command:`make test-unit`) and integration tests
+  (:command:`make test-integration`) which drive the command line in
+  temporary directories, with optional coverage of encrypted secrets when
+  :command:`git-crypt` or :command:`encfs` are installed.
+
+- Modern project directories can now contain their own :ref:`encapsulated
+  Python virtual environment <project_virtual_environment>` with Ansible and
+  the Python dependencies required by the DebOps roles, independent of the
+  system-wide installation. Python package versions and Ansible Collection
+  versions can be locked and a given virtual environment can be reinstalled
+  when needed.
+
+:ref:`debops.core` role
+'''''''''''''''''''''''
+
+- The role will compute the size of the cluster managed by DebOps based on the
+  number of hosts in the Ansible inventory and provide an exact and rough
+  estimate using Ansible local facts, to be used by other Ansible roles.
+
+:ref:`debops.elasticsearch` role
+''''''''''''''''''''''''''''''''
+
+- The :file:`scope/elasticsearch/remove_node` playbook allows for a clean
+  removal of an Elasticsearch node from the ES cluster by migrating all shards
+  to other nodes and stopping the service.
 
 :ref:`debops.java` role
 '''''''''''''''''''''''
@@ -114,18 +550,83 @@ General
   when the collection is installed via Ansible Galaxy without the ``debops``
   Python package.
 
+- The :command:`debops` command line now prints failure reports on the
+  standard error stream instead of standard output. Machine-readable output
+  written to standard output, for example the output of
+  :command:`debops config get` or the Ansible inventory printed with
+  ``debops project refresh --list``, stays parseable.
+
+- The DebOps Ansible Collection can be installed from the release archives
+  attached to the GitHub releases using the
+  :command:`ansible-galaxy collection install` command. Installation of the
+  Collection directly from the DebOps git repository is not supported
+  anymore, since recent :command:`ansible-galaxy` releases don't follow the
+  content symbolic links of the monorepo layout. Check the
+  :file:`INSTALL.rst` documentation for details.
+
+:ref:`debops.ansible_plugins` role
+''''''''''''''''''''''''''''''''''
+
+- The :ref:`universal_configuration` filters
+  (``debops.debops.parse_kv_config`` and ``debops.debops.parse_kv_items``)
+  have been redesigned with a zone-based weight system. The ``copy_id_from``
+  property has been replaced by ``anchor_to``; ``real_weight`` has been
+  removed; ``id`` is now assigned sequentially after sorting. See
+  :ref:`upgrade_notes` for required inventory variable changes.
+
+- The ``separator`` and ``section`` parameters are no longer set by the
+  :ref:`universal_configuration` filters unless they are defined explicitly in
+  the configuration. The filters now also accept an optional ``alias`` key as
+  a synonym for the ``option`` key.
+
+:ref:`debops.apt` role
+''''''''''''''''''''''
+
+- The Debian 11 (Bullseye) release has been removed from the official Debian
+  Archive CDN and is now available on the https://archive.debian.org/ server.
+  The role will configure the APT repositories on Bullseye hosts accordingly.
+
+- The Debian backports sources are now configured in a separate
+  ``debian-release-backports`` configuration section and can be easily disabled
+  through Ansible inventory if preferred.
+
 :ref:`debops.elasticsearch` role
 ''''''''''''''''''''''''''''''''
 
 - Since Elasticsearch v8.0.0, the service does not support a configurable Java
-  security policy. The role was updated to instead symlink private keys, X.509
-  certificates and CA certificates managed by the :ref:`debops.pki` role to the
-  :file:`/etc/elasticsearch/certs/` subdirectory to allow for TLS encryption.
+  security policy. The role was updated to instead copy (default) or symlink
+  private keys, X.509 certificates and CA certificates managed by the
+  :ref:`debops.pki` role to the :file:`/etc/elasticsearch/certs/` subdirectory
+  to allow for TLS encryption. The type of the integration is configurable.
 
   .. note:: Existing Elasticsearch installations should work correctly after
      the role has been applied (symlinks created, configuration file changed to
      point to the new file paths, service restarted). But it's best to test
      this change on a separate environment.
+
+- By default role will skip configuring authentication on Elasticsearch nodes
+  that are not specified as initial master nodes. This permits addition of more
+  ES nodes after initial cluster deployment with assumption that they will be
+  bootstrapped by the current Eleasticsearch master node.
+
+:ref:`debops.ipxe` role
+'''''''''''''''''''''''
+
+- The role will use the :ref:`debops.netboot_assistant` role as a dependency to
+  manage Debian and Ubuntu netinst images used by the iPXE Boot Menu. The D-I
+  Netboot Assistant Boot Menu can be accessed from the iPXE boot menu if
+  needed. The old Debian netinst management code has been removed from the
+  :ref:`debops.ipxe` role.
+
+- The iPXE Boot Menu directory and network bootloader install location has been
+  changed to accommodate D-I Netboot Assistant environment. The files will be
+  placed in the :file:`/srv/tftp/ipxe/` directory, that is the :file:`ipxe/`
+  subdirectory of the TFTP root directory. To access them correctly during
+  boot, the DHCP server needs to point to the :file:`ipxe/menu.ipxe` file.
+
+  Existing installations will not be modified to avoid collisions and
+  accidental deletion of data. A fresh installation of the PXE netboot server
+  is recommended in this case.
 
 :ref:`debops.pki` role
 ''''''''''''''''''''''
@@ -133,6 +634,13 @@ General
 - The :command:`certbot` DNS-01 ACME challenge and X.509 certificate requests
   can now be handled by other PKI providers than Let's Encrypt by providing the
   relevant API URL endpoints. Check the role documentation for details.
+
+:ref:`debops.python` role
+'''''''''''''''''''''''''
+
+- The :file:`service/python_raw.yml` Ansible playbook has been renamed to
+  :file:`scope/python/raw.yml` playbook, to be uniform with the new system of
+  :ref:`scoped playbooks <scoped_playbooks>`.
 
 :ref:`debops.rabbitmq_server` role
 ''''''''''''''''''''''''''''''''''
@@ -194,6 +702,48 @@ General
 - The :file:`lxc_ssh.py` Ansible connection plugin included in DebOps should
   now work correctly on Python v3.13.
 
+- The Ansible option parser used by the :command:`debops run` and
+  :command:`debops exec` commands no longer drops an option which is immediately
+  followed by another option, and no longer mistakes a single-dash token for the
+  argument of the preceding option.
+
+- The :command:`debops check` command no longer appends the ``--diff`` and
+  ``--check`` options when they are already present on the command line, and now
+  respects the ``-D`` and ``-C`` short forms specified by the user.
+
+- Interrupting an execution with ``Ctrl-C`` no longer fails with a ``NameError``
+  instead of reporting the interruption, encrypted secrets are now locked only
+  once when a run is interrupted, and the ``--bell`` option rings the terminal
+  bell only once.
+
+- The ``debops.debops.to_toml`` and ``debops.debops.from_toml`` filter plugins
+  should now work correctly with :command:`ansible-core` v2.19 and newer.
+
+- Fixed issues with multiple roles that created passwords in the
+  :file:`secret/` store in Ansible ``--check`` mode or when passwords were
+  specified via inventory and not using the ``lookup("password")`` Ansible
+  lookup plugin. Affected roles: :ref:`debops.mariadb`,
+  :ref:`debops.postgresql`, :ref:`debops.rabbitmq_server`.
+
+:ref:`debops.apache` role
+'''''''''''''''''''''''''
+
+- The configuration templates no longer fail with ansible-core 2.19 and later
+  when the ``X-Clacks-Overhead`` header is disabled with the
+  ``apache__http_clacks_overhead`` variable. An empty macro result is
+  now passed as an empty string to the ``indent`` filter.
+
+- The task which enables or disables Apache modules no longer fails with
+  ansible-core 2.19 and later when a module entry in the
+  :envvar:`apache__combined_modules` dictionary has its ``enabled`` parameter
+  set to ``omit``. Such entries are now skipped.
+
+:ref:`debops.apparmor` role
+'''''''''''''''''''''''''''
+
+- Fixed Jinja issues and AppArmor install detection logic in the
+  :command:`apparmor.fact` Python script.
+
 :ref:`debops.apt` role
 ''''''''''''''''''''''
 
@@ -201,6 +751,15 @@ General
   :command:`gnupg` APT package is not installed which causes broken initial
   configuration of the APT repositories and their GPG keys. The ``gnupg``
   package will be installed early to ensure its availability.
+
+- The role will update APT cache if APT repositories in the ``deb822`` format
+  are added or modified.
+
+- The "Ubuntu Partner" repository has been removed in Ubuntu and won't
+  be configured.
+
+- Fixed an issue where the role did not provide a way to avoid purging APT
+  packages during execution. The purge task is now controllable via a variable.
 
 :ref:`debops.apt_install` role
 ''''''''''''''''''''''''''''''
@@ -214,12 +773,59 @@ General
 - The pins should now be correctly created by the role due to improved
   conditional checks.
 
+- The default ``release a=<release>-backports`` pin, generated by the role if
+  not specified otherwise, will switch the selector from Suite: (``a=``) to
+  Codename: (``n=``) to correctly select for per-release backport repository
+  (``trixie-``, ``bookworm-``) instead of per-suite (``stable-``,
+  ``oldstable-``). The change in the Suite: naming convention happened in
+  Debian Bookworm.
+
+- Legacy pin removal no longer deletes the current preferences file. For a
+  role name that contains a dot, the task used ``item.filename`` and removed
+  the pin the following task creates, so the file changed on every run. It
+  now removes only the old dotted filename.
+
+:ref:`debops.auth` role
+'''''''''''''''''''''''
+
+- Fixed a problem with the ``pwhistory`` PAM module configuration causing
+  issues with the :command:`pam-auth-update` command warning about
+  "uninitialized values" due to presence of comments and not supported
+  configuration option, which have been removed from the template.
+
+:ref:`debops.authorized_keys` role
+''''''''''''''''''''''''''''''''''
+
+- Fixed an issue with the role breaking when the SSH authorized keys are meant
+  to be managed in an UNIX account's home directory, but the ``group``
+  parameter is not specified. The group is not needed in such case and the
+  ``loop_control`` statements in relevant tasks were fixed to not break the
+  role execution.
+
+:ref:`debops.dhcp_probe` role
+'''''''''''''''''''''''''''''
+
+- Fixed an issue with DHCP probe failing to start on boot. The
+  ``dhcp-probe.service`` systemd service should now wait until the
+  ``network-online.target`` target is reached before trying to start.
+
+:ref:`debops.dovecot` role
+'''''''''''''''''''''''''''
+
+- The task which generates the :file:`/etc/dovecot/dovecot-sql.conf.ext`
+  configuration file no longer fails with ansible-core 2.19 and later, which
+  require the ``when`` condition to evaluate to a boolean.
+
 :ref:`debops.elasticsearch` role
 ''''''''''''''''''''''''''''''''
 
 - Elasticsearch v8.0+ now requires ``xpack.security.*.ssl.enabled`` settings to
   be explicitly present in the configuration when any related SSL options are
   configured.
+
+- Fixed an issue with ``item.raw`` parameter not rendering properly in the
+  generated :file:`/etc/elasitcsearch/elasticsearch.yml` configuration file due
+  to wrong order of parameter checks in the template.
 
 :ref:`debops.libvirt` role
 ''''''''''''''''''''''''''
@@ -228,6 +834,24 @@ General
   by allowing guests to modify their own MAC addresses by default. This can be
   controlled per-guest if needed.
 
+:ref:`debops.libvirtd` role
+'''''''''''''''''''''''''''
+
+- Fixed an issue where NSS queries to the ``libvirt`` provider did not reach
+  the service due to order of NSS providers in the :file:`/etc/nsswitch.conf`
+  database. Now the ``libvirt`` and ``libvirt_guest`` NSS providers will be
+  queried before normal DNS services, if they are installed on the hypervisor
+  host.
+
+:ref:`debops.machine` role
+''''''''''''''''''''''''''
+
+- The conditionals of the dynamic MOTD script tasks no longer fail with
+  ``ansible-core`` v2.19 or newer when an item defined in the
+  ``machine__motd_*_scripts`` variables does not contain the ``src`` or
+  ``content`` parameters, or when the resulting expression is an empty string
+  instead of a boolean.
+
 :ref:`debops.mariadb_server` role
 '''''''''''''''''''''''''''''''''
 
@@ -235,6 +859,51 @@ General
   parameter in the :command:`ansible.mysql.mysql_user` module, required since
   the rename to the ``ansible.mysql`` collection.
 
+:ref:`debops.netbox` role
+'''''''''''''''''''''''''
+
+- Fixed an issue with the ``SESSION_FILE_PATH`` configuration option
+  incorrectly setting an empty string instead of ``None`` when NetBox sessions
+  should be stored in a database.
+
+:ref:`debops.nfs_server` role
+'''''''''''''''''''''''''''''
+
+- Fixed an issue where directories with spaces in their names were not
+  exportable in the :file:`/etc/exports.d/ansible.exports` configuration file.
+  Now all export paths in the file are quoted to ensure correct operation.
+
+:ref:`debops.nginx` role
+''''''''''''''''''''''''
+
+- Fixed an issue with the ``http2`` configuration changing from a ``listen``
+  option to a main configuration directive in the :command:`nginx` v1.25.1
+  version or newer. The role should generate the :command:`nginx` configuration
+  files with the correct variant depending on the version of the installed
+  ``nginx`` package.
+
+- Fixed an issue with the ``item.enabled`` parameter being incorrectly ignored
+  when the site was meant to be disabled. Now the ``False`` value should
+  correctly disable a site configuration without removing it.
+
+:ref:`debops.nsswitch` role
+'''''''''''''''''''''''''''
+
+- A change in the :file:`/etc/nsswitch.conf` configuration file by the role
+  will no longer restart the :command:`systemd-logind` service automatically
+  (file changes are handled automatically since Debian Bookworm).
+
+:ref:`debops.opensearch` role
+'''''''''''''''''''''''''''''
+
+- Fixed an issue with the role trying to stop the :command:`opensearch` service
+  before it's installed, breaking the first installation process. The role will
+  check if the service is available before trying to stop it for the first
+  time.
+
+- Fixed an issue with :file:`/etc/opensearch/` directory lacking the execution
+  bit, which prevented access to the configuration by the service and broke
+  installation.
 
 :ref:`debops.postgresql_server` role
 ''''''''''''''''''''''''''''''''''''
@@ -247,6 +916,12 @@ General
 
 :ref:`debops.pki` role
 ''''''''''''''''''''''
+
+- The :command:`pki-realm` script now runs :command:`certbot` with the
+  ``--quiet`` option for DNS-01 and manual ACME flows, and creates realm
+  symlinks without :command:`ln` ``-v``. Periodic ``batch``/``at`` jobs no
+  longer mail root on successful renewals or when a certificate is not yet
+  due; errors still produce mail.
 
 - Don't include the content of the Subject field in the list of domains in
   a certificate request. This fixes potential issues with the
@@ -262,12 +937,9 @@ General
   intermediate X.509 certificates directly from the issuer URI, the script
   extracts them from the full certificate chain received from the ACME issuer.
 
-:ref:`debops.nsswitch` role
-'''''''''''''''''''''''''''
-
-- A change in the :file:`/etc/nsswitch.conf` configuration file by the role
-  will no longer restart the :command:`systemd-logind` service automatically
-  (file changes are handled automatically since Debian Bookworm).
+- The :command:`acme-tiny` repository cloned via ``git`` will be set with the
+  ``0755`` permissions to fix an issue with the :command:`acme-tiny` symlinked
+  binary being not accessible by other UNIX accounts.
 
 :ref:`debops.rabbitmq_server` role
 ''''''''''''''''''''''''''''''''''
@@ -278,6 +950,37 @@ General
   appear in ``rabbitmqctl list_feature_flags`` output; they are now detected
   and skipped. Fixes a hard failure observed with RabbitMQ 4.x on Debian
   Trixie where ``detailed_queues_endpoint`` was required.
+
+- The RabbitMQ Server parameters defined in the role variables will be filtered
+  through the ``to_json`` filter to ensure JSON formatting.
+
+:ref:`debops.redis_server` role
+'''''''''''''''''''''''''''''''
+
+- The :file:`/etc/redis/*` configuration directories will be owned by the
+  ``redis:redis`` UNIX account and group respectively, to set them in line with
+  the default :file:`/etc/redis/` directory permissions. This should fix issues
+  with Redis configuration being inaccessible by other ``redis`` UNIX group
+  members.
+
+:ref:`debops.resolvconf` role
+'''''''''''''''''''''''''''''
+
+- Fixed an issue with the :command:`resolvconf` service not setting the
+  nameserver configuration properly after boot, when static nameserver
+  configuration is defined with :command:`systemd` init daemon. The static
+  configuration script will check for the ``active`` or ``activating`` state
+  (which is set during boot) and apply the static configuration.
+
+:ref:`debops.root_account` role
+'''''''''''''''''''''''''''''''
+
+- Fixed an issue where the role created the ``root`` password via the
+  ``lookup("password")`` Ansible plugin even when password update was
+  explicitly disabled, and the role did not update the ``root`` UNIX account
+  password on the host itself. Now the lookup plugin will be used conditionally
+  and when password update is disabled via the inventory, passwords for the
+  ``root`` UNIX accounts will not be generated.
 
 :ref:`debops.sshd` role
 '''''''''''''''''''''''
@@ -292,6 +995,33 @@ General
   compiled without support for post-quantum algorithms (e.g. ``sntrup761x25519-sha512``
   on Ubuntu 24.04 Noble).
 
+- Fixed an issue with incorrect handling of socket-activated :command:`sshd`
+  service when the ``ssh.socket`` :command:`systemd` unit was configured to use
+  a single ``ssh.service`` daemon instead of separate ``ssh@.service``
+  instances. In such case, the role did not reestart the daemon on
+  configuration changes; now the role will detect the socket configuration and
+  restart the service when it's configured in a single daemon mode.
+
+- Fixed an issue with LDAP authentication scripts not being able to
+  authenticate for SSH key lookups in LDAP server due to the password file
+  containing a new line (introduced by a different commit). The password file
+  template has been added to :command:`pre-commit` ignore list to avoid
+  repeated "fixes".
+
+:ref:`debops.tzdata` role
+'''''''''''''''''''''''''
+
+- Fixed an issue on newest Debian and Ubuntu releases which have removed the
+  static :file:`/etc/timezone` file read by the role facts. In this case the
+  fact script will check the :file:`/etc/localtime` symlink to find the host's
+  timezone information.
+
+:ref:`debops.yadm` role
+'''''''''''''''''''''''
+
+- Fixed Ansible fact script which checked the :command:`yadm` version
+  incorrectly.
+
 Removed
 ~~~~~~~
 
@@ -302,6 +1032,13 @@ Removed
   from the role. Elasticsearch installation will use private keys and X.509
   certificates symlinked in the :file:`/etc/elasticsearch/certs/` directory
   instead.
+
+:ref:`debops.ipxe` role
+'''''''''''''''''''''''
+
+- The support for managing Debian netinst images has been removed from the
+  role. It will be instead done using the :ref:`debops.netboot_assistant` role,
+  with automated refresh of the netinst images.
 
 
 `debops v3.3.0`_ - 2026-03-13

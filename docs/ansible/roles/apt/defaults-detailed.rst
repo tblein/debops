@@ -417,7 +417,7 @@ authentication.
 
    .. code-block:: console
 
-      $ debops run service/python_raw service/pki -l <host> -u root
+      $ debops run scope/python/raw service/pki -l <host> -u root
 
    This command will prepare the host for use via Ansible and set up PKI
    environment, including custom Root CA certificates.
@@ -512,6 +512,15 @@ Add an archive repository in :file:`/etc/apt/sources.list` configuration file:
        uri: 'http://archive.debian.org/debian'
        suite: 'sarge'
        components: [ 'main' ]
+
+Disable Debian Backports suite configured by default:
+
+.. code-block:: yaml
+
+   apt__sources:
+
+     - name: 'debian-release-backports'
+       state: 'absent'
 
 Add custom options to existing ``debian-release`` APT source configuration (see
 :man:`sources.list(5)` manual page for details):

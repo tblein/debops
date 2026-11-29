@@ -5,12 +5,20 @@
 #-- DebOps project environment
 # See https://docs.debops.org/en/master/user-guide/project-directories.html
 
-# Don't include Ansible Collections in git, but include requirements file
+# Don't include Ansible Collections in git, but include requirements files
 /ansible/collections/*
 !/ansible/collections/requirements.yml
+!/ansible/collections/requirements.lock.yml
 
 #-- Local environment configuration
 .env
+
+#-- Python virtual environment managed by DebOps
+/.debops/venv/
+
+#-- Transient copies and scan throwaways of the known_hosts rescan;
+#-- the store itself stays tracked
+/.debops/ssh/views/*/known_hosts.*
 
 #-- python
 *.py[co]

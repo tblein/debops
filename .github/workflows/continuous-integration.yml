@@ -6,21 +6,30 @@
 name: Continuous Integration
 on: [ 'push', 'pull_request' ]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   reuse-spdx:
     runs-on: 'ubuntu-latest'
     steps:
 
       - name: Add ~/.local/bin to $PATH
-        run: 'printf "%s/.local/bin\n" "${HOME}" >> ${GITHUB_PATH}'
+        run: 'printf "%s/.local/bin\n" "${HOME}" >> "${GITHUB_PATH}"'
 
       - name: Clone the repository
-        uses: 'actions/checkout@v3'
+        uses: 'actions/checkout@v7'
 
       - name: Prepare test environment
         run: |
-          pip3 install --user --upgrade pip wheel setuptools
-          pip3 install --user --upgrade reuse
+          python3 -m venv "${RUNNER_TEMP}/venv"
+          "${RUNNER_TEMP}/venv/bin/pip" install -c requirements-ci.txt \
+            wheel setuptools reuse
+          "${RUNNER_TEMP}/venv/bin/pip" check
+          echo "${RUNNER_TEMP}/venv/bin" >> "$GITHUB_PATH"
 
       - name: Check codebase with REUSE linter
         run: |
@@ -33,17 +42,18 @@ jobs:
     steps:
 
       - name: Add ~/.local/bin to $PATH
-        run: 'printf "%s/.local/bin\n" "${HOME}" >> ${GITHUB_PATH}'
+        run: 'printf "%s/.local/bin\n" "${HOME}" >> "${GITHUB_PATH}"'
 
       - name: Clone the repository
-        uses: 'actions/checkout@v3'
+        uses: 'actions/checkout@v7'
 
       - name: Prepare test environment
         run: |
-          sudo apt-get remove --purge -yq ansible
-          sudo apt-get install python3-netaddr
-          pip3 install --upgrade pip wheel setuptools
-          pip3 install --user --upgrade Jinja2 ansible ansible-lint
+          python3 -m venv "${RUNNER_TEMP}/venv"
+          "${RUNNER_TEMP}/venv/bin/pip" install -c requirements-ci.txt \
+            wheel setuptools Jinja2 netaddr ansible ansible-lint
+          "${RUNNER_TEMP}/venv/bin/pip" check
+          echo "${RUNNER_TEMP}/venv/bin" >> "$GITHUB_PATH"
 
       - name: Verify playbook with ansible-lint
         run: |
@@ -56,16 +66,18 @@ jobs:
     steps:
 
       - name: Add ~/.local/bin to $PATH
-        run: 'printf "%s/.local/bin\n" "${HOME}" >> ${GITHUB_PATH}'
+        run: 'printf "%s/.local/bin\n" "${HOME}" >> "${GITHUB_PATH}"'
 
       - name: Clone the repository
-        uses: 'actions/checkout@v3'
+        uses: 'actions/checkout@v7'
 
       - name: Prepare test environment
         run: |
-          sudo apt-get remove --purge -yq ansible
-          pip3 install --user --upgrade pip wheel setuptools
-          pip3 install --user --upgrade Jinja2 ansible
+          python3 -m venv "${RUNNER_TEMP}/venv"
+          "${RUNNER_TEMP}/venv/bin/pip" install -c requirements-ci.txt \
+            wheel setuptools Jinja2 ansible
+          "${RUNNER_TEMP}/venv/bin/pip" check
+          echo "${RUNNER_TEMP}/venv/bin" >> "$GITHUB_PATH"
 
       - name: Check playbook syntax with ansible-playbook
         run: |
@@ -78,10 +90,10 @@ jobs:
     steps:
 
       - name: Add ~/.local/bin to $PATH
-        run: 'printf "%s/.local/bin\n" "${HOME}" >> ${GITHUB_PATH}'
+        run: 'printf "%s/.local/bin\n" "${HOME}" >> "${GITHUB_PATH}"'
 
       - name: Clone the repository
-        uses: 'actions/checkout@v3'
+        uses: 'actions/checkout@v7'
         with:
           fetch-depth: 0
 
@@ -89,9 +101,12 @@ jobs:
         run: |
           sudo apt-get -qq update
           sudo apt-get -yq install pandoc pandoc-data
-          sudo apt-get remove --purge -yq ansible
-          pip3 install --user --upgrade pip wheel setuptools
-          pip3 install --user --upgrade Jinja2 ansible ansible-lint yamllint galaxy-importer reuse
+          python3 -m venv "${RUNNER_TEMP}/venv"
+          "${RUNNER_TEMP}/venv/bin/pip" install -c requirements-ci.txt \
+            wheel setuptools Jinja2 ansible ansible-lint yamllint \
+            galaxy-importer reuse
+          "${RUNNER_TEMP}/venv/bin/pip" check
+          echo "${RUNNER_TEMP}/venv/bin" >> "$GITHUB_PATH"
 
       - name: Build DebOps Collections for Ansible Galaxy
         env:
@@ -101,6 +116,7 @@ jobs:
           ansible --version
           ansible-lint --version
           make collection
+          make test-smoke-collection
           make check
 
   yamllint:
@@ -108,15 +124,18 @@ jobs:
     steps:
 
       - name: Add ~/.local/bin to $PATH
-        run: 'printf "%s/.local/bin\n" "${HOME}" >> ${GITHUB_PATH}'
+        run: 'printf "%s/.local/bin\n" "${HOME}" >> "${GITHUB_PATH}"'
 
       - name: Clone the repository
-        uses: 'actions/checkout@v3'
+        uses: 'actions/checkout@v7'
 
       - name: Prepare test environment
         run: |
-          pip3 install --user --upgrade pip wheel setuptools
-          pip3 install --user --upgrade yamllint
+          python3 -m venv "${RUNNER_TEMP}/venv"
+          "${RUNNER_TEMP}/venv/bin/pip" install -c requirements-ci.txt \
+            wheel setuptools yamllint
+          "${RUNNER_TEMP}/venv/bin/pip" check
+          echo "${RUNNER_TEMP}/venv/bin" >> "$GITHUB_PATH"
 
       - name: Check codebase with yamllint
         run: |
@@ -129,15 +148,18 @@ jobs:
     steps:
 
       - name: Add ~/.local/bin to $PATH
-        run: 'printf "%s/.local/bin\n" "${HOME}" >> ${GITHUB_PATH}'
+        run: 'printf "%s/.local/bin\n" "${HOME}" >> "${GITHUB_PATH}"'
 
       - name: Clone the repository
-        uses: 'actions/checkout@v3'
+        uses: 'actions/checkout@v7'
 
       - name: Prepare test environment
         run: |
-          pip3 install --user --upgrade pip wheel setuptools
-          pip3 install --user --upgrade pycodestyle
+          python3 -m venv "${RUNNER_TEMP}/venv"
+          "${RUNNER_TEMP}/venv/bin/pip" install -c requirements-ci.txt \
+            wheel setuptools pycodestyle==2.15.0
+          "${RUNNER_TEMP}/venv/bin/pip" check
+          echo "${RUNNER_TEMP}/venv/bin" >> "$GITHUB_PATH"
 
       - name: Check codebase with pycodestyle
         run: |
@@ -150,10 +172,10 @@ jobs:
     steps:
 
       - name: Add ~/.local/bin to $PATH
-        run: 'printf "%s/.local/bin\n" "${HOME}" >> ${GITHUB_PATH}'
+        run: 'printf "%s/.local/bin\n" "${HOME}" >> "${GITHUB_PATH}"'
 
       - name: Clone the repository
-        uses: 'actions/checkout@v3'
+        uses: 'actions/checkout@v7'
 
       - name: Prepare test environment
         # shellcheck v0.9.0 has bugs triggered by DebOps, so we install newer
@@ -170,41 +192,124 @@ jobs:
           make test-shell
           make check
 
+  actionlint:
+    runs-on: 'ubuntu-latest'
+    steps:
+
+      - name: Add ~/.local/bin to $PATH
+        run: 'printf "%s/.local/bin\n" "${HOME}" >> "${GITHUB_PATH}"'
+
+      - name: Clone the repository
+        uses: 'actions/checkout@v7'
+
+      - name: Prepare test environment
+        run: './lib/tests/ci-install-actionlint'
+
+      - name: Check workflow files with actionlint
+        run: |
+          actionlint --version
+          make test-actionlint
+          make check
+
   docker-image:
     runs-on: 'ubuntu-latest'
     steps:
 
       - name: Clone the repository
-        uses: 'actions/checkout@v3'
+        uses: 'actions/checkout@v7'
 
       - name: Build and verify Docker image
         # https://github.com/actions/runner/issues/241
         shell: 'script -q -e -c "bash {0}"'
+        env:
+          WITH_MANPAGES: '0'
         run: 'make test-docker-build'
 
-  debops-unit-test:
+  debops-python-matrix:
     runs-on: 'ubuntu-latest'
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.11', '3.12', '3.13']
+        experimental: [false]
+        include:
+          - python-version: '3.14'
+            experimental: true
+          - python-version: '3.15'
+            experimental: true
     steps:
 
       - name: Add ~/.local/bin to $PATH
-        run: 'printf "%s/.local/bin\n" "${HOME}" >> ${GITHUB_PATH}'
+        run: 'printf "%s/.local/bin\n" "${HOME}" >> "${GITHUB_PATH}"'
 
       - name: Clone the repository
-        uses: 'actions/checkout@v3'
+        uses: 'actions/checkout@v7'
         with:
           fetch-depth: 0
 
+      - name: Set up the matrix Python
+        uses: 'actions/setup-python@v7'
+        with:
+          python-version: '${{ matrix.python-version }}'
+          cache: 'pip'
+          cache-dependency-path: 'requirements-ci.txt'
+
       - name: Prepare test environment
         run: |
-          sudo apt-get -qq update
-          sudo apt-get -yq install python3-nose2
-          pip3 install --user --upgrade pip wheel setuptools pypandoc
-          pip3 install --user --upgrade cov-core future unittest2 pyyaml python-dotenv toml pyxdg jinja2
+          pip3 install --user -c requirements-ci.txt \
+            wheel setuptools pytest pytest-cov dnspython future pyyaml \
+            python-dotenv toml pyxdg jinja2 jsonschema distro GitPython
+          pip3 check
 
       - name: Run DebOps unit tests
         run: |
           make clean-tests
-          #make test-debops-tools test-debops-ansible_plugins
+          make test-unit
+
+  debops-test-coverage:
+    runs-on: 'ubuntu-latest'
+    timeout-minutes: 30
+    steps:
+
+      - name: Add ~/.local/bin to $PATH
+        run: 'printf "%s/.local/bin\n" "${HOME}" >> "${GITHUB_PATH}"'
+
+      - name: Clone the repository
+        uses: 'actions/checkout@v7'
+        with:
+          fetch-depth: 0
+
+      - name: Prepare the local SSH daemon for the integration tests
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -yq install openssh-server encfs
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          [ -f ~/.ssh/id_ed25519 ] || ssh-keygen -t ed25519 -N '' \
+            -f ~/.ssh/id_ed25519
+          grep -qF "$(cat ~/.ssh/id_ed25519.pub)" ~/.ssh/authorized_keys \
+            || cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys
+          chmod 600 ~/.ssh/authorized_keys
+          sudo systemctl start ssh
+          ssh-keyscan -H 127.0.0.1 2>/dev/null >> ~/.ssh/known_hosts
+
+      - name: Prepare test environment
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -yq install git gnupg git-crypt
+          python3 -m venv "${RUNNER_TEMP}/venv"
+          "${RUNNER_TEMP}/venv/bin/pip" install -c requirements-ci.txt \
+            wheel setuptools pytest pytest-cov ansible-core dnspython \
+            future pyyaml python-dotenv toml pyxdg jinja2 jsonschema \
+            distro GitPython
+          "${RUNNER_TEMP}/venv/bin/pip" check
+          echo "${RUNNER_TEMP}/venv/bin" >> "$GITHUB_PATH"
+
+      - name: Run unit and integration tests
+        run: |
+          make clean-tests
+          make test-coverage
           make test-debops-ansible_plugins
           make check
 
@@ -214,27 +319,38 @@ jobs:
     steps:
 
       - name: Add ~/.local/bin to $PATH
-        run: 'printf "%s/.local/bin\n" "${HOME}" >> ${GITHUB_PATH}'
+        run: 'printf "%s/.local/bin\n" "${HOME}" >> "${GITHUB_PATH}"'
 
       - name: Clone the repository
-        uses: 'actions/checkout@v3'
+        uses: 'actions/checkout@v7'
         with:
           fetch-depth: 0
+
+      - name: Set up the pinned Python
+        uses: 'actions/setup-python@v7'
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: 'requirements-ci.txt'
 
       - name: Prepare test environment
         run: |
           sudo apt-get -qq update
           sudo apt-get -yq install pandoc pandoc-data graphviz
-          pip3 install --user --upgrade pip wheel setuptools pypandoc
-          pip3 install --user --upgrade sphinx==5.3.0 sphinx-autobuild sphinx_rtd_theme
+          python3 -m venv "${RUNNER_TEMP}/venv"
+          "${RUNNER_TEMP}/venv/bin/pip" install -c requirements-ci.txt \
+            wheel setuptools sphinx sphinx-autobuild \
+            sphinx-rtd-theme pypandoc PyYAML
+          "${RUNNER_TEMP}/venv/bin/pip" check
+          echo "${RUNNER_TEMP}/venv/bin" >> "$GITHUB_PATH"
 
       - name: Build DebOps Python wheel package
         run: |
           make clean-tests
           make check
           make test-man wheel-quiet
-          pip3 install --user dist/*
-          pip3 list | grep debops
+          make test-metadata
+          make test-smoke
 
   debops-sdist:
     runs-on: 'ubuntu-latest'
@@ -242,44 +358,58 @@ jobs:
     steps:
 
       - name: Add ~/.local/bin to $PATH
-        run: 'printf "%s/.local/bin\n" "${HOME}" >> ${GITHUB_PATH}'
+        run: 'printf "%s/.local/bin\n" "${HOME}" >> "${GITHUB_PATH}"'
 
       - name: Clone the repository
-        uses: 'actions/checkout@v3'
+        uses: 'actions/checkout@v7'
         with:
           fetch-depth: 0
+
+      - name: Set up the pinned Python
+        uses: 'actions/setup-python@v7'
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: 'requirements-ci.txt'
 
       - name: Prepare test environment
         run: |
           sudo apt-get -qq update
           sudo apt-get -yq install pandoc pandoc-data graphviz
-          pip3 install --user --upgrade pip wheel setuptools pypandoc
-          pip3 install --user --upgrade sphinx==5.3.0 sphinx-autobuild sphinx_rtd_theme
+          python3 -m venv "${RUNNER_TEMP}/venv"
+          "${RUNNER_TEMP}/venv/bin/pip" install -c requirements-ci.txt \
+            wheel setuptools sphinx sphinx-autobuild \
+            sphinx-rtd-theme pypandoc PyYAML
+          "${RUNNER_TEMP}/venv/bin/pip" check
+          echo "${RUNNER_TEMP}/venv/bin" >> "$GITHUB_PATH"
 
       - name: Build DebOps Python sdist package
         run: |
           make clean-tests
           make check
           make test-man sdist-quiet
-          pip3 install --user dist/*
-          pip3 list | grep debops
+          make test-metadata
+          make test-smoke
 
   codespell:
     runs-on: 'ubuntu-latest'
     steps:
 
       - name: Add ~/.local/bin to $PATH
-        run: 'printf "%s/.local/bin\n" "${HOME}" >> ${GITHUB_PATH}'
+        run: 'printf "%s/.local/bin\n" "${HOME}" >> "${GITHUB_PATH}"'
 
       - name: Clone the repository
-        uses: 'actions/checkout@v3'
+        uses: 'actions/checkout@v7'
         with:
           fetch-depth: 0
 
       - name: Prepare test environment
         run: |
-          pip3 install --user --upgrade pip wheel setuptools
-          pip3 install --user --upgrade codespell tomli
+          python3 -m venv "${RUNNER_TEMP}/venv"
+          "${RUNNER_TEMP}/venv/bin/pip" install -c requirements-ci.txt \
+            wheel setuptools codespell tomli
+          "${RUNNER_TEMP}/venv/bin/pip" check
+          echo "${RUNNER_TEMP}/venv/bin" >> "$GITHUB_PATH"
 
       - name: Check common misspellings using codespell
         run: |
@@ -292,17 +422,27 @@ jobs:
     steps:
 
       - name: Add ~/.local/bin to $PATH
-        run: 'printf "%s/.local/bin\n" "${HOME}" >> ${GITHUB_PATH}'
+        run: 'printf "%s/.local/bin\n" "${HOME}" >> "${GITHUB_PATH}"'
 
       - name: Clone the repository
-        uses: 'actions/checkout@v3'
+        uses: 'actions/checkout@v7'
+
+      - name: Set up the pinned Python
+        uses: 'actions/setup-python@v7'
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: 'requirements-ci.txt'
 
       - name: Prepare test environment
         run: |
           sudo apt-get -qq update
           sudo apt-get install -yq graphviz
-          pip3 install --user --upgrade pip wheel setuptools
-          pip3 install --user --upgrade sphinx==5.3.0 sphinx-autobuild sphinx_rtd-theme
+          python3 -m venv "${RUNNER_TEMP}/venv"
+          "${RUNNER_TEMP}/venv/bin/pip" install -c requirements-ci.txt \
+            wheel setuptools sphinx sphinx-autobuild sphinx-rtd-theme
+          "${RUNNER_TEMP}/venv/bin/pip" check
+          echo "${RUNNER_TEMP}/venv/bin" >> "$GITHUB_PATH"
 
       - name: Build documentation site
         run: |

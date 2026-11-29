@@ -3,10 +3,6 @@
 # Copyright (C) 2022 DebOps <https://debops.org/>
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-- name: Import DebOps global handlers
-  ansible.builtin.import_role:
-    name: 'global_handlers'
-
 - name: Create directories
   ansible.builtin.file:
     path: '{{ item }}'
@@ -39,10 +35,14 @@
       become_user: '{{ opensearch__user }}'
       changed_when: False
 
+    - name: Populate service facts
+      ansible.builtin.service_facts:
+
     - name: Stop service
       ansible.builtin.service:
         name: 'opensearch'
         state: 'stopped'
+      when: ansible_facts.services['opensearch.service'] is defined
 
     - name: Remove old installation directory
       ansible.builtin.file:
@@ -74,7 +74,7 @@
         remote_src: True
         owner: 'root'
         group: '{{ opensearch__group }}'
-        mode: '0640'
+        mode: '0750'
 
 - name: Configure OpenSearch and the JVM
   ansible.builtin.template:
