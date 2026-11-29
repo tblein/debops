@@ -36,7 +36,7 @@
   ansible.builtin.template:
     src: 'etc/sssd/sssd.conf.j2'
     dest: '/etc/sssd/sssd.conf'
-    mode: '0600'
+    mode: '0640'
   register: sssd__register_config
   when: sssd__ldap_base_dn is truthy
 
