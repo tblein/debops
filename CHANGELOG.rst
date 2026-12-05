@@ -59,8 +59,20 @@ New DebOps roles
   scraped by :ref:`debops.vmagent`, and can be opened in the firewall for
   a list of addresses.
 
+- The :ref:`debops.zabbix_server` role installs and configures Zabbix
+  Server, its PostgreSQL database schema and PHP web frontend, and manages
+  Zabbix settings and global objects (global macros, media types, actions,
+  users, custom templates) via the JSON-RPC API. It is designed to bootstrap a complete installation
+  from an empty database without any manual steps through the web
+  interface, and complements the :ref:`debops.zabbix_agent` role.
+
 General
 '''''''
+
+- The new :command:`debops checklist` subcommand manages operational checklists
+  written as Markdown files with task items. Users can create their own
+  checklists and work on them through copies. See :ref:`checklists` for the
+  details.
 
 - Journal records emitted by the :command:`debops` command now carry
   a ``[project:view]`` prefix which names the project directory and
@@ -164,6 +176,14 @@ General
   ``--format`` option is not given; it accepts ``unix``, ``yaml``,
   ``json`` and ``toml``, and ``yaml`` is the default.
 
+- New :file:`AGENTS.md` instruction files for AI coding agents are
+  present at the repository root and in the :file:`ansible/`,
+  :file:`docs/` and :file:`src/` directories. They document the
+  repository layout, the development and testing workflow, the
+  Ansible role conventions, the documentation conventions and the
+  LLM-Generated Contributions Policy which applies to agent
+  contributions.
+
 :ref:`debops.unattended_upgrades` role
 ''''''''''''''''''''''''''''''''''''''
 
@@ -184,8 +204,9 @@ General
   host groups, templates, macros, tags and encryption settings defined in
   the Ansible inventory. Objects added to the host in Zabbix by other means
   are preserved. List entries in the ``absent`` state remove the host from
-  a host group, unlink a template, or remove a macro or a tag. On hosts
-  without IPv4 the host interface uses the default IPv6 address.
+  a host group, or remove a macro or a tag. The role uses modules from the
+  ``community.zabbix`` Ansible collection. On hosts without IPv4 the host
+  interface uses the default IPv6 address.
 
 Changed
 ~~~~~~~
@@ -300,6 +321,13 @@ Fixed
 General
 '''''''
 
+- The ``file_src``, ``task_src`` and ``template_src`` lookup plugins no
+  longer import ``distutils``, which was removed in Python 3.12.
+
+- The ``dpkg_divert`` Ansible module crashed with a ``NameError`` instead of
+  reporting an error when it could not delete a diverted file before
+  removing the diversion.
+
 - The version update notice printed by the :command:`debops` command is now
   visible on the standard error stream when the check runs at the default
   log level.
@@ -361,6 +389,11 @@ General
   :ref:`debops.telegraf` role. Such "unsafe" strings are now converted to
   plain strings before serialization.
 
+:ref:`debops.gitlab_runner` role
+''''''''''''''''''''''''''''''''
+
+- Corrected options which configure Docker containers used by the runner.
+
 :ref:`debops.nginx` role
 ''''''''''''''''''''''''
 
@@ -372,6 +405,12 @@ General
 - The proxy server template no longer passes custom ``proxy_headers`` text
   through the ``bool`` filter, which ansible-core 2.19 and later report as
   an invalid boolean value.
+
+:ref:`debops.reprepro` role
+'''''''''''''''''''''''''''
+
+- Fixed wrong ordering of the ``reprepro-incoming@.{path,service}`` systemd
+  unit dependencies which caused stalled boot sequences.
 
 Removed
 ~~~~~~~
