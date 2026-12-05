@@ -118,6 +118,15 @@
     mode: '0755'
   loop: '{{ slapd__additional_database_dirs }}'
 
+- name: Configure the backup snapshot script
+  ansible.builtin.copy:
+    content: |
+      # This file is managed remotely, all changes will be lost
+      # Configuration of the slapd-snapshot script
+      READ_ONLY_MODE="{{ 'true' if (slapd__snapshot_read_only | bool) else 'false' }}"
+    dest: '/etc/default/slapd-snapshot'
+    mode: '0644'
+
 - name: Configure backup snapshots as cron jobs
   ansible.builtin.cron:
     name: 'Create {{ item }} backup snapshots of OpenLDAP databases'

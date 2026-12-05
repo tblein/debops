@@ -36,6 +36,12 @@ read-only, because read-only mode cannot be disabled without stopping the
 service. The databases that have the ``olcReadOnly`` attribute defined (enabled
 or disabled) are not backed up automatically.
 
+In a multi-provider setup which replicates the ``cn=config`` database, the
+read-only switch is replicated to the other providers, and snapshots running at
+the same time on several providers can make :command:`slapd` abort. Set
+:envvar:`slapd__snapshot_read_only` to ``False`` there: the ``mdb`` backend gives
+:command:`slapcat` a consistent view of the database without the switch.
+
 The snapshots are stored in the :file:`/var/backups/slapd/` directory as
 compressed tarballs. After finishing the snapshot, the
 :command:`slapd-snapshot` script will change ownership of the created tarballs

@@ -1236,6 +1236,16 @@ slapd__snapshot_deploy_state: 'present'
 # script should be executed to create OpenLDAP snapshots.
 slapd__snapshot_cron_jobs: [ 'daily', 'weekly', 'monthly' ]
                                                                    # ]]]
+# .. envvar:: slapd__snapshot_read_only [[[
+#
+# If ``True``, the :command:`slapd-snapshot` script switches each database to
+# read-only mode while it is dumped. Set to ``False`` when the ``cn=config``
+# database is replicated between providers: the switch is then replicated as
+# well, and concurrent snapshots on several providers can make :command:`slapd`
+# abort. The ``mdb`` backend gives :command:`slapcat` a consistent view of the
+# database without it.
+slapd__snapshot_read_only: True
+                                                                   # ]]]
                                                                    # ]]]
 # Network access to OpenLDAP server [[[
 # -------------------------------------

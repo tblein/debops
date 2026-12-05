@@ -9,7 +9,8 @@
 # Create LDIF backup snapshots of the OpenLDAP databases. The "frontend"
 # database, as well as any databases in the read-only mode are not backed up.
 # The script will automatically enable and disable read-only mode for each
-# backed up database, apart from the cn=config database.
+# backed up database, apart from the cn=config database, unless READ_ONLY_MODE
+# is set to "false" in /etc/default/slapd-snapshot.
 
 
 set -o nounset -o pipefail -o errexit
@@ -27,6 +28,11 @@ readonly SLAPCAT="/usr/sbin/slapcat"
 BACKUP_USER="backup"
 BACKUP_GROUP="backup"
 BACKUP_ROOT="$(getent passwd "${BACKUP_USER}" | cut -f6 -d:)/slapd"
+
+# Switch each database to read-only mode during its dump. The mdb backend gives
+# slapcat a consistent view without it; disable it when cn=config is replicated,
+# because the switch is then replicated to the other providers.
+READ_ONLY_MODE="true"
 
 if [ -f "/etc/default/slapd-snapshot" ] ; then
     # shellcheck disable=SC1091
@@ -139,6 +145,10 @@ enable_read_only_mode () {
     local db
     local db_id
 
+    if [ "${READ_ONLY_MODE}" != "true" ] ; then
+        return 0
+    fi
+
     slapd_databases=( "${SLAPD_DATABASES[@]}" )
     db="${1}"
     db_id="$(printf "%s\\n" "${slapd_databases[${db}]}" \
@@ -161,6 +171,10 @@ disable_read_only_mode () {
     local -a slapd_databases
     local db
     local db_id
+
+    if [ "${READ_ONLY_MODE}" != "true" ] ; then
+        return 0
+    fi
 
     slapd_databases=( "${SLAPD_DATABASES[@]}" )
     db="${1}"
